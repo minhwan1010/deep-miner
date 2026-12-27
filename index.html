@@ -16,7 +16,7 @@
 <div class="footer">DEEP MINER · OFFICIAL GAME SITE · 저장 데이터는 현재 브라우저에 보관됩니다.</div></div>
 <script>
 const ores=[
- {name:"흙",icon:"🟫",hp:1,price:1,weight:[35,5]},{name:"돌",icon:"🪨",hp:3,price:3,weight:[30,10]},{name:"석탄",icon:"⚫",hp:5,price:10,weight:[15,10]},{name:"구리",icon:"🟠",hp:8,price:20,weight:[10,15]},{name:"철",icon:"⚙️",hp:12,price:50,weight:[6,20]},{name:"금",icon:"🟡",hp:20,price:150,weight:[3,15]},{name:"에메랄드",icon:"💚",hp:28,price:400,weight:[1,10]},{name:"다이아몬드",icon:"💎",hp:40,price:1000,weight:[0.5,8]},{name:"마력 수정",icon:"🔮",hp:55,price:2500,weight:[0.3,5]},{name:"고대 광석",icon:"✨",hp:80,price:6000,weight:[0.2,2]}
+ {name:"흙",icon:"🟫",hp:1,price:1,weight:[50,5]},{name:"돌",icon:"🪨",hp:3,price:3,weight:[42,10]},{name:"석탄",icon:"⚫",hp:5,price:10,weight:[15,10]},{name:"구리",icon:"🟠",hp:8,price:20,weight:[10,15]},{name:"철",icon:"⚙️",hp:12,price:50,weight:[6,20]},{name:"금",icon:"🟡",hp:20,price:150,weight:[3,15]},{name:"에메랄드",icon:"💚",hp:28,price:400,weight:[1,10]},{name:"다이아몬드",icon:"💎",hp:40,price:1000,weight:[0.5,8]},{name:"마력 수정",icon:"🔮",hp:55,price:2500,weight:[0.3,5]},{name:"고대 광석",icon:"✨",hp:80,price:6000,weight:[0.2,2]}
 ];
 const tools=[["나무 곡괭이",1,0],["돌 곡괭이",3,100],["철 곡괭이",6,500],["강철 곡괭이",10,1500],["황금 곡괭이",15,5000],["다이아 곡괭이",22,15000],["티타늄 곡괭이",32,40000],["파괴 망치",45,90000],["전동 드릴",65,180000],["레이저 드릴",90,350000],["플라스마 드릴",130,700000],["에너지 해머",180,1500000],["고대 유물 곡괭이",250,3500000],["궁극의 채굴 장치",400,8000000]];
 const caves=["암석 동굴","수정 동굴","용암 동굴","고대 유적"];
@@ -28,12 +28,12 @@ function resetGame(){if(!confirm("저장된 진행 상황을 모두 지우고 �
 window.addEventListener("pagehide",()=>saveGame());document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveGame();});
 function log(msg){const el=document.getElementById("log");el.innerHTML="• "+msg+"<br>"+el.innerHTML;}
 function randomOre(row){const progress=Math.min(layer/20,1);let weights=ores.map(o=>o.weight[0]+(o.weight[1]-o.weight[0])*progress);weights=weights.map((w,i)=>i>=7?w*(1+progress*.5):w);const total=weights.reduce((a,b)=>a+b,0);let r=Math.random()*total;for(let i=0;i<ores.length;i++){r-=weights[i];if(r<=0)return i;}return 0;}
-function createBoard(){board=[];for(let row=0;row<5;row++)for(let col=0;col<5;col++){const oreIndex=randomOre(row),ore=ores[oreIndex],hp=ore.hp+layer*2+row*2;board.push({ore:oreIndex,hp,maxHp:hp,mined:false});}render();}
+function createBoard(){board=[];for(let row=0;row<5;row++)for(let col=0;col<5;col++){const oreIndex=randomOre(row),ore=ores[oreIndex],hp=ore.hp+layer*2;board.push({ore:oreIndex,hp,maxHp:hp,mined:false});}render();}
 function isUnlocked(row,col){return row===0||board[(row-1)*5+col].mined;}
 function completedColumns(){let count=0;for(let col=0;col<5;col++){let done=true;for(let row=0;row<5;row++)if(!board[row*5+col].mined)done=false;if(done)count++;}return count;}
 function mine(index){const row=Math.floor(index/5),col=index%5,b=board[index];if(b.mined||!isUnlocked(row,col))return;b.hp-=tools[toolIndex][1];if(b.hp<=0){b.mined=true;const ore=ores[b.ore];bag[ore.name]=(bag[ore.name]||0)+1;totalMined++;log(ore.icon+" "+ore.name+" 획득!");const chance=depth<100?.002:depth<500?.004:depth<1000?.007:.01;if(Math.random()<chance)findTreasure();}render();}
 function findTreasure(){const boxes=[["낡은 상자",500,1500],["은빛 상자",3000,8000],["황금 상자",15000,40000],["마법 상자",50000,120000],["고대 유물 상자",200000,500000]];let tier=0;if(depth>=1000)tier=4;else if(depth>=500)tier=3;else if(depth>=200)tier=2;else if(depth>=100)tier=1;const box=boxes[tier],reward=Math.floor(box[1]+Math.random()*(box[2]-box[1]));money+=reward;treasures.push(box[0]);log("🎁 "+box[0]+" 발견! "+reward.toLocaleString()+"원 획득!");}
-function goDown(){if(completedColumns()<1)return;layer++;depth+=25;log("⬇️ 다음 지층으로 이동! 광물 내구도가 상승했다.");createBoard();}
+function goDown(){if(completedColumns()<1)return;layer++;depth+=25;log("⬇️ 다음 지층으로 이동! 같은 지층에서는 광물별 내구도가 동일해.");createBoard();}
 function sell(name){const amount=bag[name]||0;if(!amount)return;const index=ores.findIndex(o=>o.name===name),earned=amount*prices[index];money+=earned;bag[name]=0;log(name+" "+amount+"개 판매: "+earned.toLocaleString()+"원");render();}
 function sellAll(){let earned=0;for(const name in bag){const index=ores.findIndex(o=>o.name===name);if(index>=0){earned+=bag[name]*prices[index];bag[name]=0;}}money+=earned;log("모든 광물 판매! "+earned.toLocaleString()+"원");render();}
 function buyTool(index){if(index!==toolIndex+1)return;const item=tools[index];if(money<item[2])return;money-=item[2];toolIndex=index;log("장비 구매: "+item[0]);render();}
