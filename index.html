@@ -27,7 +27,7 @@ function loadGame(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return 
 function resetGame(){if(!confirm("저장된 진행 상황을 모두 지우고 처음부터 시작할까?"))return;localStorage.removeItem(SAVE_KEY);location.reload();}
 window.addEventListener("pagehide",()=>saveGame());document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveGame();});
 function log(msg){const el=document.getElementById("log");el.innerHTML="• "+msg+"<br>"+el.innerHTML;}
-function randomOre(row){const progress=Math.min(layer/20,1);let weights=ores.map(o=>o.weight[0]+(o.weight[1]-o.weight[0])*progress);weights=weights.map((w,i)=>i>=7?w*(1+progress*.5):w);const total=weights.reduce((a,b)=>a+b,0);let r=Math.random()*total;for(let i=0;i<ores.length;i++){r-=weights[i];if(r<=0)return i;}return 0;}
+const oreUnlockDepth=[0,0,0,50,100,200,350,500,800,1200];\nfunction randomOre(){const progress=Math.min(layer/20,1);let weights=ores.map((o,i)=>depth<oreUnlockDepth[i]?0:o.weight[0]+(o.weight[1]-o.weight[0])*progress);weights=weights.map((w,i)=>i>=7?w*(1+progress*.5):w);const total=weights.reduce((a,b)=>a+b,0);let r=Math.random()*total;for(let i=0;i<ores.length;i++){r-=weights[i];if(r<=0)return i;}return 0;}
 function createBoard(){board=[];for(let row=0;row<5;row++)for(let col=0;col<5;col++){const oreIndex=randomOre(row),ore=ores[oreIndex],hp=ore.hp+layer*2;board.push({ore:oreIndex,hp,maxHp:hp,mined:false});}render();}
 function isUnlocked(row,col){return row===0||board[(row-1)*5+col].mined;}
 function completedColumns(){let count=0;for(let col=0;col<5;col++){let done=true;for(let row=0;row<5;row++)if(!board[row*5+col].mined)done=false;if(done)count++;}return count;}
