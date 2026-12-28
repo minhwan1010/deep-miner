@@ -149,16 +149,16 @@ function startAmbientAudio(){
   const playStep=()=>{
    if(!audioEnabled||!audioContext||audioContext.state!=="running")return;
    const now=ctx.currentTime+0.035;
-   playPianoNote(ctx,melody[step%melody.length],now,1.85,0.038);
+   playPianoNote(ctx,melody[step%melody.length],now,2.35,0.038);
    if(step%4===0){
     const chord=bass[(step/4)%bass.length];
-    playPianoNote(ctx,chord,now,2.8,0.018);
-    playPianoNote(ctx,chord*1.5,now+0.018,2.3,0.009);
+    playPianoNote(ctx,chord,now,3.4,0.018);
+    playPianoNote(ctx,chord*1.5,now+0.018,2.9,0.009);
    }
    step++;
   };
   playStep();
-  const timer=setInterval(playStep,620);
+  const timer=setInterval(playStep,950);
   musicNodes={timer};
  }).catch(()=>{const s=document.getElementById("audioStatus");if(s)s.textContent="소리를 시작할 수 없어. 소리 켜기를 다시 눌러 줘.";});
 }
