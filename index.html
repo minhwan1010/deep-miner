@@ -117,7 +117,7 @@ function ensureAudio(){
  if(!audioEnabled)return false;
  const AudioAPI=window.AudioContext||window.webkitAudioContext;
  if(!AudioAPI){const s=document.getElementById("audioStatus");if(s)s.textContent="이 브라우저는 오디오를 지원하지 않아";return false;}
- if(!audioContext){audioContext=new AudioAPI();audioMaster=audioContext.createGain();audioMaster.gain.value=0.85;audioMaster.connect(audioContext.destination);}
+ if(!audioContext){audioContext=new AudioAPI();audioMaster=audioContext.createGain();audioMaster.gain.value=0.48;audioMaster.connect(audioContext.destination);}
  return true;
 }
 function startAmbientAudio(){
@@ -127,36 +127,46 @@ function startAmbientAudio(){
   if(!audioEnabled||musicNodes)return;
   const master=ctx.createGain();master.gain.value=0.0001;master.connect(audioMaster);
   const oscillators=[];
-  [[110,"sine",0.12],[164.81,"sine",0.085],[220,"triangle",0.045],[329.63,"sine",0.018]].forEach(([freq,type,vol])=>{
+  // 따뜻하고 잔잔한 C 메이저 계열의 부드러운 패드
+  [[130.81,0.20],[196.00,0.13],[261.63,0.085],[329.63,0.045]].forEach(([freq,vol],i)=>{
    const osc=ctx.createOscillator(),gain=ctx.createGain(),lfo=ctx.createOscillator(),lfoGain=ctx.createGain();
-   osc.type=type;osc.frequency.value=freq;gain.gain.value=vol;
-   lfo.frequency.value=0.08+freq/6000;lfoGain.gain.value=vol*0.12;
-   lfo.connect(lfoGain);lfoGain.connect(gain.gain);osc.connect(gain);gain.connect(master);osc.start();lfo.start();oscillators.push(osc,lfo);
+   osc.type="sine";osc.frequency.value=freq;osc.detune.value=(i%2?2:-2);
+   gain.gain.value=vol;
+   lfo.type="sine";lfo.frequency.value=0.035+i*0.008;lfoGain.gain.value=vol*0.10;
+   lfo.connect(lfoGain);lfoGain.connect(gain.gain);osc.connect(gain);gain.connect(master);
+   osc.start();lfo.start();oscillators.push(osc,lfo);
   });
-  master.gain.setTargetAtTime(0.8,ctx.currentTime,1.2);musicNodes={master,oscillators};
+  master.gain.setTargetAtTime(0.34,ctx.currentTime,2.5);
+  musicNodes={master,oscillators};
  }).catch(()=>{const s=document.getElementById("audioStatus");if(s)s.textContent="소리를 시작할 수 없어. 소리 켜기를 다시 눌러 줘.";});
 }
 function toggleGameAudio(){
  audioEnabled=!audioEnabled;
  const btn=document.getElementById("audioToggleBtn"),status=document.getElementById("audioStatus");
- if(audioEnabled){if(ensureAudio()){audioMaster.gain.setTargetAtTime(0.85,audioContext.currentTime,0.05);startAmbientAudio();}}
- else if(audioMaster&&audioContext)audioMaster.gain.setTargetAtTime(0,audioContext.currentTime,0.05);
+ if(audioEnabled){if(ensureAudio()){audioMaster.gain.setTargetAtTime(0.48,audioContext.currentTime,0.25);startAmbientAudio();}}
+ else if(audioMaster&&audioContext)audioMaster.gain.setTargetAtTime(0,audioContext.currentTime,0.15);
  if(btn)btn.textContent=audioEnabled?"🔊 소리 끄기":"🔇 소리 켜기";
- if(status)status.textContent=audioEnabled?"배경 음악과 광물별 효과음 켜짐":"소리가 꺼져 있어";
+ if(status)status.textContent=audioEnabled?"편안한 배경 음악과 부드러운 광물 효과음 켜짐":"소리가 꺼져 있어";
 }
 function playOreSound(index){
  if(!audioEnabled||!ensureAudio())return;
  const ctx=audioContext;
  ctx.resume().then(()=>{
   if(!audioEnabled)return;
-  const frequencies=[175,118,235,294,147,622,494,831,698,392,988];
-  const types=["triangle","sine","triangle","sawtooth","square","sine","triangle","sine","triangle","sawtooth","sine"];
-  const now=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter(),f=frequencies[index]||260;
-  osc.type=types[index]||"triangle";osc.frequency.setValueAtTime(f,now);
-  osc.frequency.exponentialRampToValueAtTime(f*(index>=5?1.45:0.68),now+0.19);
-  filter.type="lowpass";filter.frequency.value=index>=5?5000:2200;
-  gain.gain.setValueAtTime(0.0001,now);gain.gain.exponentialRampToValueAtTime(index>=5?0.24:0.20,now+0.012);gain.gain.exponentialRampToValueAtTime(0.0001,now+0.30);
-  osc.connect(filter);filter.connect(gain);gain.connect(audioMaster);osc.start(now);osc.stop(now+0.32);
+  // 광물마다 음높이를 달리하되 모두 부드러운 종소리로 통일
+  const notes=[392.00,329.63,440.00,493.88,523.25,587.33,659.25,698.46,783.99,880.00,987.77];
+  const f=notes[index]||440,now=ctx.currentTime;
+  const osc=ctx.createOscillator(),overtone=ctx.createOscillator();
+  const gain=ctx.createGain(),tone=ctx.createGain(),filter=ctx.createBiquadFilter();
+  osc.type="sine";osc.frequency.setValueAtTime(f,now);
+  overtone.type="sine";overtone.frequency.setValueAtTime(f*2,now);
+  filter.type="lowpass";filter.frequency.value=2600;
+  gain.gain.setValueAtTime(0.0001,now);
+  gain.gain.exponentialRampToValueAtTime(0.075,now+0.035);
+  gain.gain.exponentialRampToValueAtTime(0.0001,now+0.42);
+  tone.gain.value=0.16;
+  osc.connect(filter);overtone.connect(tone);tone.connect(filter);filter.connect(gain);gain.connect(audioMaster);
+  osc.start(now);overtone.start(now);osc.stop(now+0.45);overtone.stop(now+0.45);
  }).catch(()=>{});
 }
 document.addEventListener("pointerdown",function(){if(audioEnabled){ensureAudio();startAmbientAudio();}},{passive:true});
