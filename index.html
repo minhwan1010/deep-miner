@@ -8,7 +8,7 @@
 </style></head><body><div class="wrap">
 <header class="topbar"><div class="brand">⛏ DEEP MINER</div><nav class="nav"><button class="nav-btn active" data-target="home" onclick="showTab('home')">홈</button><button class="nav-btn" data-target="game" onclick="startGame()">게임</button><button class="nav-btn" data-target="mineralsPage" onclick="showTab('mineralsPage')">💎 광물</button><button class="nav-btn" data-target="shopPage" onclick="showTab('shopPage')">🏪 상점</button><button class="nav-btn" data-target="ranking" onclick="showTab('ranking')">랭킹</button></nav></header>
 <section id="home" class="page-section active"><div class="hero"><div class="eyebrow">OFFICIAL MINING ADVENTURE</div><h1>DEEP MINER</h1><p>땅속 깊은 곳에 숨겨진 광물을 찾아라. 장비를 강화하고, 더 깊은 지층에 도전해 최고의 광부가 되어 봐!</p><div class="hero-actions"><button class="action primary" onclick="startGame()">⛏ 게임 바로 시작</button><button class="action" onclick="showTab('encyclopedia')">광물 도감 보기</button></div><div class="panel"><h2>💾 게임 저장</h2><p class="small">진행 상황은 이 브라우저에 자동 저장돼. 같은 브라우저에서 다시 접속하면 이어서 플레이할 수 있어.</p><button class="action" onclick="saveGame(true)">지금 저장하기</button><button class="action" onclick="resetGame()">처음부터 다시 시작</button><div class="save-status" id="saveStatus">저장 상태 확인 중...</div></div></div><div class="panel"><h2>탐험 가이드</h2><div class="notice">5×5 채굴장의 세로 한 줄(5칸)을 모두 채굴하면 5m 더 깊이 내려갈 수 있어. 광물을 판매해 더 강한 장비를 구매해 봐!</div></div><div class="panel"><h2>게임 특징</h2><div class="stats"><div class="stat">🪨<b>5×5</b>채굴 보드</div><div class="stat">💎<b>11종</b>광물</div><div class="stat">⚒️<b>14종</b>장비</div><div class="stat">🎁<b>5종</b>보물 상자</div></div></div></section>
-<section id="game" class="page-section"><div class="panel"><h2>📊 광부 상태</h2><div class="stats"><div class="stat">💰 돈<b><span id="money">0</span>원</b></div><div class="stat">🪙 토큰<b><span id="tokens">0</span>개</b></div><div class="stat">📍 깊이<b><span id="depth">0</span>m</b></div><div class="stat">⛏️ 장비<b id="tool">나무 곡괭이</b></div><div class="stat">⚡ 채굴력<b id="power">1</b></div></div></div>
+<section id="game" class="page-section"><div class="panel"><h2>📊 광부 상태</h2><div class="stats"><div class="stat">💰 돈<b><span id="money">0</span>원</b></div><div class="stat">🪙 토큰<b><span id="tokens">0</span>개</b></div><div class="stat">📍 깊이<b><span id="depth">0</span>m</b></div><div class="stat">⛏️ 장비<b id="tool">나무 곡괭이</b></div><div class="stat">⚡ 채굴력<b id="power">1</b></div></div></div><div class="audio-controls" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="action" id="audioToggleBtn" onclick="toggleGameAudio()">🔊 소리 끄기</button><span class="small" id="audioStatus">잔잔한 배경 음악 · 광물별 효과음</span></div>
 
 
 <div class="panel"><h2>🌋 현재 동굴</h2><div id="cave">암석 동굴</div><div class="notice" id="depthInfo" style="margin:10px 0">현재 깊이: 0m · 1층 (0~10m)</div><p class="small">가로줄은 진행 조건에 포함하지 않아. 세로 한 줄의 5칸을 위에서 아래로 모두 채굴하면 다음 깊이로 내려갈 수 있어. 세로 한 칸은 1m야.</p><div class="grid" id="mine"></div><p>채굴한 칸: <b id="minedCount">0</b>칸 · 완료한 세로줄: <b id="columnCount">0</b> / 5줄</p><div class="cave-action-row"><button class="action primary" onclick="goDown()" id="downBtn" disabled>다음 지층으로 내려가기 ↓</button><button class="action" onclick="returnToSurface()" id="surfaceBtn">⬆ 지상으로 올라가기</button></div></div>
@@ -110,7 +110,63 @@ function completedColumns(){let count=0;for(let col=0;col<5;col++){let done=true
 function minedCount(){return board.filter(b=>b.mined).length;}
 function isLayerComplete(){return board.length===25&&completedColumns()>=1;}
 function showMoneyEffect(amount,target){const el=document.createElement("div");el.className="money-float";el.textContent="+"+Number(amount).toLocaleString()+"원";const rect=target&&target.getBoundingClientRect?target.getBoundingClientRect():null;el.style.left=(rect?rect.left+rect.width/2:window.innerWidth/2)+"px";el.style.top=(rect?rect.top+rect.height/2:window.innerHeight/2)+"px";document.body.appendChild(el);el.addEventListener("animationend",()=>el.remove(),{once:true});setTimeout(()=>el.remove(),1500);}
-function mine(index){const row=Math.floor(index/5),col=index%5,b=board[index];if(b.mined||!isUnlocked(row,col))return;b.hp-=effectivePower();if(b.hp<=0){b.mined=true;if(b.treasure){const chest=b.treasure;money+=chest.reward;const chestTile=document.querySelectorAll("#mine .ore")[index];showMoneyEffect(chest.reward,chestTile);treasures.push(chest.name);missionProgress.treasure=(missionProgress.treasure||0)+1;log("🎁 "+chest.name+" 채굴 성공! "+chest.reward.toLocaleString()+"원 획득!");checkAchievements();}else{const ore=ores[b.ore];bag[ore.name]=(bag[ore.name]||0)+1;totalMined++;minedByOre[ore.name]=(minedByOre[ore.name]||0)+1;missionProgress.mine=(missionProgress.mine||0)+1;checkAchievements();log(ore.icon+" "+ore.name+" 획득!");const chance=depth<100?.001:depth<500?.002:depth<1000?.003:.004;if(Math.random()<chance*(1+Math.min(10,permanentUpgrades.treasure)*.1))findTreasure();if(Math.random()<.0015){secretRooms++;missionProgress.secret=(missionProgress.secret||0)+1;const reward=Math.max(1000,Math.floor(ores[b.ore].price*4+depth*5));money+=reward;log("🕳️ 비밀 보물방 발견! "+reward.toLocaleString()+"원!");checkAchievements();}}}render();saveGame();}
+
+let audioEnabled=true,audioContext=null,audioMaster=null,musicSource=null;
+function ensureAudio(){
+ if(!audioEnabled)return false;
+ const AudioAPI=window.AudioContext||window.webkitAudioContext;
+ if(!AudioAPI)return false;
+ if(!audioContext){
+  audioContext=new AudioAPI();
+  audioMaster=audioContext.createGain();
+  audioMaster.gain.value=0.72;
+  audioMaster.connect(audioContext.destination);
+ }
+ if(audioContext.state==="suspended")audioContext.resume();
+ return true;
+}
+function startAmbientAudio(){
+ if(!ensureAudio()||musicSource)return;
+ const duration=16,sampleRate=audioContext.sampleRate,length=duration*sampleRate;
+ const buffer=audioContext.createBuffer(2,length,sampleRate);
+ for(let channel=0;channel<2;channel++){
+  const data=buffer.getChannelData(channel);
+  for(let i=0;i<length;i++){
+   const t=i/sampleRate,fade=Math.min(1,t/2,(duration-t)/2);
+   const swell=0.72+0.28*Math.sin(2*Math.PI*t/duration);
+   data[i]=fade*swell*(0.34*Math.sin(2*Math.PI*110*t)+0.23*Math.sin(2*Math.PI*164.81*t)+0.16*Math.sin(2*Math.PI*220*t)+0.07*Math.sin(2*Math.PI*329.63*t));
+  }
+ }
+ musicSource=audioContext.createBufferSource();
+ musicSource.buffer=buffer;musicSource.loop=true;
+ const gain=audioContext.createGain();gain.gain.value=0.105;
+ musicSource.connect(gain);gain.connect(audioMaster);musicSource.start();
+}
+function toggleGameAudio(){
+ audioEnabled=!audioEnabled;
+ const btn=document.getElementById("audioToggleBtn"),status=document.getElementById("audioStatus");
+ if(audioEnabled){startAmbientAudio();if(audioMaster)audioMaster.gain.setTargetAtTime(0.72,audioContext.currentTime,0.08);}
+ else if(audioMaster&&audioContext)audioMaster.gain.setTargetAtTime(0,audioContext.currentTime,0.08);
+ if(btn)btn.textContent=audioEnabled?"🔊 소리 끄기":"🔇 소리 켜기";
+ if(status)status.textContent=audioEnabled?"잔잔한 배경 음악 · 광물별 효과음":"소리가 꺼져 있어";
+}
+function playOreSound(index){
+ if(!audioEnabled||!ensureAudio())return;
+ const frequencies=[190,125,245,310,155,660,520,880,740,430,1046];
+ const types=["sine","triangle","sine","triangle","square","sine","sine","triangle","sine","triangle","sine"];
+ const now=audioContext.currentTime,osc=audioContext.createOscillator(),gain=audioContext.createGain();
+ osc.type=types[index]||"sine";
+ osc.frequency.setValueAtTime(frequencies[index]||300,now);
+ if(index===0)osc.frequency.exponentialRampToValueAtTime(105,now+0.22);
+ if(index===1||index===4)osc.frequency.exponentialRampToValueAtTime((frequencies[index]||150)*0.72,now+0.28);
+ if(index>=5)osc.frequency.exponentialRampToValueAtTime((frequencies[index]||600)*1.35,now+0.24);
+ gain.gain.setValueAtTime(0.0001,now);
+ gain.gain.linearRampToValueAtTime(index>=5?0.13:0.095,now+0.018);
+ gain.gain.exponentialRampToValueAtTime(0.0001,now+0.34);
+ osc.connect(gain);gain.connect(audioMaster);osc.start(now);osc.stop(now+0.36);
+}
+
+function mine(index){const row=Math.floor(index/5),col=index%5,b=board[index];if(b.mined||!isUnlocked(row,col))return;b.hp-=effectivePower();if(b.hp<=0){b.mined=true;if(b.treasure){const chest=b.treasure;money+=chest.reward;const chestTile=document.querySelectorAll("#mine .ore")[index];showMoneyEffect(chest.reward,chestTile);treasures.push(chest.name);missionProgress.treasure=(missionProgress.treasure||0)+1;log("🎁 "+chest.name+" 채굴 성공! "+chest.reward.toLocaleString()+"원 획득!");checkAchievements();}else{const ore=ores[b.ore];playOreSound(b.ore);bag[ore.name]=(bag[ore.name]||0)+1;totalMined++;minedByOre[ore.name]=(minedByOre[ore.name]||0)+1;missionProgress.mine=(missionProgress.mine||0)+1;checkAchievements();log(ore.icon+" "+ore.name+" 획득!");const chance=depth<100?.001:depth<500?.002:depth<1000?.003:.004;if(Math.random()<chance*(1+Math.min(10,permanentUpgrades.treasure)*.1))findTreasure();if(Math.random()<.0015){secretRooms++;missionProgress.secret=(missionProgress.secret||0)+1;const reward=Math.max(1000,Math.floor(ores[b.ore].price*4+depth*5));money+=reward;log("🕳️ 비밀 보물방 발견! "+reward.toLocaleString()+"원!");checkAchievements();}}}render();saveGame();}
 function findTreasure(){const boxes=[["낡은 상자",500,1500],["은빛 상자",3000,8000],["황금 상자",15000,40000],["마법 상자",50000,120000],["고대 유물 상자",200000,500000]];let tier=0;if(depth>=1000)tier=4;else if(depth>=500)tier=3;else if(depth>=200)tier=2;else if(depth>=100)tier=1;const box=boxes[tier],reward=Math.floor(box[1]+Math.random()*(box[2]-box[1])),targets=board.map((b,i)=>({b,i})).filter(x=>!x.b.mined&&!x.b.treasure);if(!targets.length)return;const target=targets[Math.floor(Math.random()*targets.length)],hp=Math.max(12,Math.floor(15+depth*.04));target.b.treasure={name:box[0],icon:"🎁",reward};target.b.hp=hp;target.b.maxHp=hp;log("✨ "+box[0]+" 발견! 광석처럼 곡괭이로 캐서 열어 봐!");}
 function goDown(){if(!isLayerComplete())return;depth+=5;layer=Math.floor(depth/5);bestDepth=Math.max(bestDepth,depth);if(!visitedDepths.includes(depth))visitedDepths.push(depth);missionProgress.depth=Math.max(missionProgress.depth||0,depth);checkAchievements();log("⬇️ 세로 5칸을 채굴했어! 5m 더 깊이 이동!");createBoard();saveGame();}
 function returnToSurface(){if(depth===0){log("이미 지상에 있어!");return;}depth=0;layer=0;log("⬆️ 지상으로 돌아왔어. 이제 광물을 판매할 수 있어!");createBoard();render();saveGame();}
@@ -137,7 +193,7 @@ function loadRanking(){try{return JSON.parse(localStorage.getItem(RANK_KEY)||"[]
 function saveRanking(rows){try{localStorage.setItem(RANK_KEY,JSON.stringify(rows.slice(0,10)));return true;}catch(e){return false;}}
 function registerScore(){const input=document.getElementById("rankName");const name=(input.value||"광부").trim().slice(0,12)||"광부";const rows=loadRanking();rows.push({name,depth:Number(depth)||0,mined:Number(totalMined)||0,money:Number(money)||0,date:new Date().toLocaleDateString("ko-KR")});rows.sort((a,b)=>b.depth-a.depth||b.mined-a.mined||b.money-a.money);saveRanking(rows);renderRanking();document.getElementById("rankMessage").textContent="이번 기록을 이 기기의 랭킹에 등록했어!";}
 function renderRanking(){const el=document.getElementById("rankingList");if(!el)return;const rows=loadRanking();el.innerHTML="";if(!rows.length){el.textContent="아직 등록된 기록이 없어. 첫 기록을 등록해 봐!";return;}rows.slice(0,10).forEach((r,i)=>{const div=document.createElement("div");div.className="rank-row";const left=document.createElement("span");left.textContent=(i+1)+"위  "+r.name;const right=document.createElement("span");right.textContent=(r.depth||0)+"m · "+(r.mined||0)+"개 채굴";div.append(left,right);el.appendChild(div);});}
-function startGame(){try{const page=document.getElementById("game");if(!page)throw new Error("게임 화면을 찾을 수 없어.");showTab("game");if(!Array.isArray(board)||board.length!==25)createBoard();else render();const status=document.getElementById("saveStatus");if(status)status.textContent="✓ 게임 준비 완료";}catch(error){alert("게임을 시작하지 못했어: "+error.message);console.error(error);}}
+function startGame(){try{startAmbientAudio();const page=document.getElementById("game");if(!page)throw new Error("게임 화면을 찾을 수 없어.");showTab("game");if(!Array.isArray(board)||board.length!==25)createBoard();else render();const status=document.getElementById("saveStatus");if(status)status.textContent="✓ 게임 준비 완료";}catch(error){alert("게임을 시작하지 못했어: "+error.message);console.error(error);}}
 function countClaimableMissions(){return missionDefs.filter(m=>!claimedMissions.includes(m.id)&&(Number(missionProgress[m.track||m.id])||0)>=m.goal).length;}
 function updateAchievementAlert(){const el=document.getElementById("achievementAlert");if(!el)return;const count=achievementMilestones.filter(m=>unlockedAchievements.length>=m.count&&!claimedAchievementMilestones.includes(m.count)).length;el.textContent="받을 보상 "+count+"개";el.style.display=count>0?"inline-block":"none";}
 function updateChallengeAlert(){const el=document.getElementById("challengeAlert");if(!el)return;const count=countClaimableMissions();el.textContent="받을 보상 "+count+"개";el.style.display=count>0?"inline-block":"none";}
