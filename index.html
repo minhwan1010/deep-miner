@@ -137,28 +137,35 @@ function playPianoNote(ctx,freq,when,duration=1.7,volume=0.045){
  fundamental.start(when);second.start(when);third.start(when);
  fundamental.stop(when+duration+0.03);second.stop(when+duration+0.03);third.stop(when+duration+0.03);
 }
+function playBirdChirp(ctx,when,base,up){
+ const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+ osc.type="sine";
+ osc.frequency.setValueAtTime(base,when);
+ osc.frequency.exponentialRampToValueAtTime(base*up,when+0.11);
+ osc.frequency.exponentialRampToValueAtTime(base*0.92,when+0.23);
+ filter.type="lowpass";filter.frequency.value=3200;
+ gain.gain.setValueAtTime(0.0001,when);
+ gain.gain.exponentialRampToValueAtTime(0.035,when+0.025);
+ gain.gain.exponentialRampToValueAtTime(0.0001,when+0.25);
+ osc.connect(filter);filter.connect(gain);gain.connect(audioMaster);
+ osc.start(when);osc.stop(when+0.27);
+}
 function startAmbientAudio(){
  if(!ensureAudio())return;
  const ctx=audioContext;
  ctx.resume().then(()=>{
   if(!audioEnabled||musicNodes)return;
-  // 느린 템포의 C 메이저 피아노 멜로디와 은은한 왼손 반주
-  const melody=[659.25,783.99,880.00,783.99,659.25,587.33,523.25,587.33,659.25,783.99,659.25,587.33,523.25,587.33,659.25,523.25,587.33,659.25,783.99,880.00,783.99,659.25,587.33,523.25];
-  const bass=[130.81,164.81,174.61,146.83,130.81,164.81,174.61,146.83];
-  let step=0;
-  const playStep=()=>{
+  // 숲속의 작은 새가 멀리서 간헐적으로 지저귀는 듯한 부드러운 효과음
+  const sing=()=>{
    if(!audioEnabled||!audioContext||audioContext.state!=="running")return;
-   const now=ctx.currentTime+0.035;
-   playPianoNote(ctx,melody[step%melody.length],now,2.35,0.038);
-   if(step%4===0){
-    const chord=bass[(step/4)%bass.length];
-    playPianoNote(ctx,chord,now,3.4,0.018);
-    playPianoNote(ctx,chord*1.5,now+0.018,2.9,0.009);
-   }
-   step++;
+   const now=ctx.currentTime+0.08;
+   const base=1700+Math.random()*500;
+   playBirdChirp(ctx,now,base,1.28+Math.random()*0.12);
+   playBirdChirp(ctx,now+0.34,base*1.08,1.22+Math.random()*0.12);
+   if(Math.random()>0.38)playBirdChirp(ctx,now+0.82,base*0.92,1.3);
   };
-  playStep();
-  const timer=setInterval(playStep,950);
+  sing();
+  const timer=setInterval(sing,4300);
   musicNodes={timer};
  }).catch(()=>{const s=document.getElementById("audioStatus");if(s)s.textContent="소리를 시작할 수 없어. 소리 켜기를 다시 눌러 줘.";});
 }
@@ -168,7 +175,7 @@ function toggleGameAudio(){
  if(audioEnabled){if(ensureAudio()){audioMaster.gain.setTargetAtTime(0.48,audioContext.currentTime,0.25);startAmbientAudio();}}
  else if(audioMaster&&audioContext)audioMaster.gain.setTargetAtTime(0,audioContext.currentTime,0.15);
  if(btn)btn.textContent=audioEnabled?"🔊 소리 끄기":"🔇 소리 켜기";
- if(status)status.textContent=audioEnabled?"편안한 배경 음악과 부드러운 광물 효과음 켜짐":"소리가 꺼져 있어";
+ if(status)status.textContent=audioEnabled?"자연스러운 새소리와 부드러운 광물 효과음 켜짐":"소리가 꺼져 있어";
 }
 function playOreSound(index){
  if(!audioEnabled||!ensureAudio())return;
