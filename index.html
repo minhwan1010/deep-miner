@@ -111,62 +111,63 @@ function minedCount(){return board.filter(b=>b.mined).length;}
 function isLayerComplete(){return board.length===25&&completedColumns()>=1;}
 function showMoneyEffect(amount,target){const el=document.createElement("div");el.className="money-float";el.textContent="+"+Number(amount).toLocaleString()+"원";const rect=target&&target.getBoundingClientRect?target.getBoundingClientRect():null;el.style.left=(rect?rect.left+rect.width/2:window.innerWidth/2)+"px";el.style.top=(rect?rect.top+rect.height/2:window.innerHeight/2)+"px";document.body.appendChild(el);el.addEventListener("animationend",()=>el.remove(),{once:true});setTimeout(()=>el.remove(),1500);}
 
-let audioEnabled=true,audioContext=null,audioMaster=null,musicSource=null;
+
+let audioEnabled=true,audioContext=null,audioMaster=null,musicNodes=null,audioReady=false;
 function ensureAudio(){
  if(!audioEnabled)return false;
  const AudioAPI=window.AudioContext||window.webkitAudioContext;
- if(!AudioAPI)return false;
+ if(!AudioAPI){const s=document.getElementById("audioStatus");if(s)s.textContent="이 브라우저는 오디오를 지원하지 않아";return false;}
  if(!audioContext){
   audioContext=new AudioAPI();
   audioMaster=audioContext.createGain();
-  audioMaster.gain.value=0.72;
+  audioMaster.gain.value=0.62;
   audioMaster.connect(audioContext.destination);
  }
- if(audioContext.state==="suspended")audioContext.resume();
+ if(audioContext.state==="suspended")audioContext.resume().then(()=>{audioReady=true;}).catch(()=>{});
  return true;
 }
 function startAmbientAudio(){
- if(!ensureAudio()||musicSource)return;
- const duration=16,sampleRate=audioContext.sampleRate,length=duration*sampleRate;
- const buffer=audioContext.createBuffer(2,length,sampleRate);
- for(let channel=0;channel<2;channel++){
-  const data=buffer.getChannelData(channel);
-  for(let i=0;i<length;i++){
-   const t=i/sampleRate,fade=Math.min(1,t/2,(duration-t)/2);
-   const swell=0.72+0.28*Math.sin(2*Math.PI*t/duration);
-   data[i]=fade*swell*(0.34*Math.sin(2*Math.PI*110*t)+0.23*Math.sin(2*Math.PI*164.81*t)+0.16*Math.sin(2*Math.PI*220*t)+0.07*Math.sin(2*Math.PI*329.63*t));
-  }
- }
- musicSource=audioContext.createBufferSource();
- musicSource.buffer=buffer;musicSource.loop=true;
- const gain=audioContext.createGain();gain.gain.value=0.105;
- musicSource.connect(gain);gain.connect(audioMaster);musicSource.start();
+ if(!ensureAudio()||musicNodes)return;
+ const ctx=audioContext,now=ctx.currentTime;
+ const master=ctx.createGain();master.gain.value=0.0001;master.connect(audioMaster);
+ const oscillators=[];
+ [[110,"sine",0.035],[164.81,"sine",0.025],[220,"triangle",0.012]].forEach(([freq,type,vol])=>{
+  const osc=ctx.createOscillator(),gain=ctx.createGain(),lfo=ctx.createOscillator(),lfoGain=ctx.createGain();
+  osc.type=type;osc.frequency.value=freq;gain.gain.value=vol;
+  lfo.frequency.value=0.07+freq/5000;lfoGain.gain.value=vol*0.18;
+  lfo.connect(lfoGain);lfoGain.connect(gain.gain);osc.connect(gain);gain.connect(master);
+  osc.start();lfo.start();oscillators.push(osc,lfo);
+ });
+ master.gain.setTargetAtTime(0.9,now,1.8);
+ musicNodes={master,oscillators};
 }
 function toggleGameAudio(){
  audioEnabled=!audioEnabled;
  const btn=document.getElementById("audioToggleBtn"),status=document.getElementById("audioStatus");
- if(audioEnabled){startAmbientAudio();if(audioMaster)audioMaster.gain.setTargetAtTime(0.72,audioContext.currentTime,0.08);}
- else if(audioMaster&&audioContext)audioMaster.gain.setTargetAtTime(0,audioContext.currentTime,0.08);
+ if(audioEnabled){
+  ensureAudio();startAmbientAudio();
+  if(audioMaster)audioMaster.gain.setTargetAtTime(0.62,audioContext.currentTime,0.08);
+ }else if(audioMaster&&audioContext)audioMaster.gain.setTargetAtTime(0,audioContext.currentTime,0.08);
  if(btn)btn.textContent=audioEnabled?"🔊 소리 끄기":"🔇 소리 켜기";
  if(status)status.textContent=audioEnabled?"잔잔한 배경 음악 · 광물별 효과음":"소리가 꺼져 있어";
 }
 function playOreSound(index){
  if(!audioEnabled||!ensureAudio())return;
- const frequencies=[190,125,245,310,155,660,520,880,740,430,1046];
- const types=["sine","triangle","sine","triangle","square","sine","sine","triangle","sine","triangle","sine"];
- const now=audioContext.currentTime,osc=audioContext.createOscillator(),gain=audioContext.createGain();
- osc.type=types[index]||"sine";
- osc.frequency.setValueAtTime(frequencies[index]||300,now);
- if(index===0)osc.frequency.exponentialRampToValueAtTime(105,now+0.22);
- if(index===1||index===4)osc.frequency.exponentialRampToValueAtTime((frequencies[index]||150)*0.72,now+0.28);
- if(index>=5)osc.frequency.exponentialRampToValueAtTime((frequencies[index]||600)*1.35,now+0.24);
+ const frequencies=[175,118,235,294,147,622,494,831,698,392,988];
+ const types=["triangle","sine","triangle","sawtooth","square","sine","triangle","sine","triangle","sawtooth","sine"];
+ const ctx=audioContext,now=ctx.currentTime,osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+ const f=frequencies[index]||260;
+ osc.type=types[index]||"triangle";osc.frequency.setValueAtTime(f,now);
+ osc.frequency.exponentialRampToValueAtTime(f*(index>=5?1.45:0.68),now+0.19);
+ filter.type="lowpass";filter.frequency.value=index>=5?4500:1600;
  gain.gain.setValueAtTime(0.0001,now);
- gain.gain.linearRampToValueAtTime(index>=5?0.13:0.095,now+0.018);
- gain.gain.exponentialRampToValueAtTime(0.0001,now+0.34);
- osc.connect(gain);gain.connect(audioMaster);osc.start(now);osc.stop(now+0.36);
+ gain.gain.exponentialRampToValueAtTime(index>=5?0.16:0.12,now+0.012);
+ gain.gain.exponentialRampToValueAtTime(0.0001,now+0.27);
+ osc.connect(filter);filter.connect(gain);gain.connect(audioMaster);osc.start(now);osc.stop(now+0.29);
 }
+document.addEventListener("pointerdown",function(){if(audioEnabled){ensureAudio();startAmbientAudio();}},{once:true,passive:true});
 
-function mine(index){const row=Math.floor(index/5),col=index%5,b=board[index];if(b.mined||!isUnlocked(row,col))return;b.hp-=effectivePower();if(b.hp<=0){b.mined=true;if(b.treasure){const chest=b.treasure;money+=chest.reward;const chestTile=document.querySelectorAll("#mine .ore")[index];showMoneyEffect(chest.reward,chestTile);treasures.push(chest.name);missionProgress.treasure=(missionProgress.treasure||0)+1;log("🎁 "+chest.name+" 채굴 성공! "+chest.reward.toLocaleString()+"원 획득!");checkAchievements();}else{const ore=ores[b.ore];playOreSound(b.ore);bag[ore.name]=(bag[ore.name]||0)+1;totalMined++;minedByOre[ore.name]=(minedByOre[ore.name]||0)+1;missionProgress.mine=(missionProgress.mine||0)+1;checkAchievements();log(ore.icon+" "+ore.name+" 획득!");const chance=depth<100?.001:depth<500?.002:depth<1000?.003:.004;if(Math.random()<chance*(1+Math.min(10,permanentUpgrades.treasure)*.1))findTreasure();if(Math.random()<.0015){secretRooms++;missionProgress.secret=(missionProgress.secret||0)+1;const reward=Math.max(1000,Math.floor(ores[b.ore].price*4+depth*5));money+=reward;log("🕳️ 비밀 보물방 발견! "+reward.toLocaleString()+"원!");checkAchievements();}}}render();saveGame();}
+function mine(index){const row=Math.floor(index/5),col=index%5,b=board[index];if(b.mined||!isUnlocked(row,col))return;playOreSound(b.ore);b.hp-=effectivePower();if(b.hp<=0){b.mined=true;if(b.treasure){const chest=b.treasure;money+=chest.reward;const chestTile=document.querySelectorAll("#mine .ore")[index];showMoneyEffect(chest.reward,chestTile);treasures.push(chest.name);missionProgress.treasure=(missionProgress.treasure||0)+1;log("🎁 "+chest.name+" 채굴 성공! "+chest.reward.toLocaleString()+"원 획득!");checkAchievements();}else{const ore=ores[b.ore];bag[ore.name]=(bag[ore.name]||0)+1;totalMined++;minedByOre[ore.name]=(minedByOre[ore.name]||0)+1;missionProgress.mine=(missionProgress.mine||0)+1;checkAchievements();log(ore.icon+" "+ore.name+" 획득!");const chance=depth<100?.001:depth<500?.002:depth<1000?.003:.004;if(Math.random()<chance*(1+Math.min(10,permanentUpgrades.treasure)*.1))findTreasure();if(Math.random()<.0015){secretRooms++;missionProgress.secret=(missionProgress.secret||0)+1;const reward=Math.max(1000,Math.floor(ores[b.ore].price*4+depth*5));money+=reward;log("🕳️ 비밀 보물방 발견! "+reward.toLocaleString()+"원!");checkAchievements();}}}render();saveGame();}
 function findTreasure(){const boxes=[["낡은 상자",500,1500],["은빛 상자",3000,8000],["황금 상자",15000,40000],["마법 상자",50000,120000],["고대 유물 상자",200000,500000]];let tier=0;if(depth>=1000)tier=4;else if(depth>=500)tier=3;else if(depth>=200)tier=2;else if(depth>=100)tier=1;const box=boxes[tier],reward=Math.floor(box[1]+Math.random()*(box[2]-box[1])),targets=board.map((b,i)=>({b,i})).filter(x=>!x.b.mined&&!x.b.treasure);if(!targets.length)return;const target=targets[Math.floor(Math.random()*targets.length)],hp=Math.max(12,Math.floor(15+depth*.04));target.b.treasure={name:box[0],icon:"🎁",reward};target.b.hp=hp;target.b.maxHp=hp;log("✨ "+box[0]+" 발견! 광석처럼 곡괭이로 캐서 열어 봐!");}
 function goDown(){if(!isLayerComplete())return;depth+=5;layer=Math.floor(depth/5);bestDepth=Math.max(bestDepth,depth);if(!visitedDepths.includes(depth))visitedDepths.push(depth);missionProgress.depth=Math.max(missionProgress.depth||0,depth);checkAchievements();log("⬇️ 세로 5칸을 채굴했어! 5m 더 깊이 이동!");createBoard();saveGame();}
 function returnToSurface(){if(depth===0){log("이미 지상에 있어!");return;}depth=0;layer=0;log("⬆️ 지상으로 돌아왔어. 이제 광물을 판매할 수 있어!");createBoard();render();saveGame();}
