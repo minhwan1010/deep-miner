@@ -120,24 +120,46 @@ function ensureAudio(){
  if(!audioContext){audioContext=new AudioAPI();audioMaster=audioContext.createGain();audioMaster.gain.value=0.48;audioMaster.connect(audioContext.destination);}
  return true;
 }
+function playPianoNote(ctx,freq,when,duration=1.7,volume=0.045){
+ const fundamental=ctx.createOscillator(),second=ctx.createOscillator(),third=ctx.createOscillator();
+ const filter=ctx.createBiquadFilter(),gain=ctx.createGain(),partials=ctx.createGain();
+ fundamental.type="triangle";fundamental.frequency.setValueAtTime(freq,when);
+ second.type="sine";second.frequency.setValueAtTime(freq*2.01,when);
+ third.type="sine";third.frequency.setValueAtTime(freq*3.02,when);
+ filter.type="lowpass";filter.frequency.setValueAtTime(2300,when);filter.Q.value=0.45;
+ gain.gain.setValueAtTime(0.0001,when);
+ gain.gain.linearRampToValueAtTime(volume,when+0.012);
+ gain.gain.exponentialRampToValueAtTime(Math.max(0.00012,volume*0.28),when+0.22);
+ gain.gain.exponentialRampToValueAtTime(0.0001,when+duration);
+ partials.gain.value=0.13;
+ fundamental.connect(filter);second.connect(partials);third.connect(partials);
+ partials.connect(filter);filter.connect(gain);gain.connect(audioMaster);
+ fundamental.start(when);second.start(when);third.start(when);
+ fundamental.stop(when+duration+0.03);second.stop(when+duration+0.03);third.stop(when+duration+0.03);
+}
 function startAmbientAudio(){
  if(!ensureAudio())return;
  const ctx=audioContext;
  ctx.resume().then(()=>{
   if(!audioEnabled||musicNodes)return;
-  const master=ctx.createGain();master.gain.value=0.0001;master.connect(audioMaster);
-  const oscillators=[];
-  // 따뜻하고 잔잔한 C 메이저 계열의 부드러운 패드
-  [[130.81,0.20],[196.00,0.13],[261.63,0.085],[329.63,0.045]].forEach(([freq,vol],i)=>{
-   const osc=ctx.createOscillator(),gain=ctx.createGain(),lfo=ctx.createOscillator(),lfoGain=ctx.createGain();
-   osc.type="sine";osc.frequency.value=freq;osc.detune.value=(i%2?2:-2);
-   gain.gain.value=vol;
-   lfo.type="sine";lfo.frequency.value=0.035+i*0.008;lfoGain.gain.value=vol*0.10;
-   lfo.connect(lfoGain);lfoGain.connect(gain.gain);osc.connect(gain);gain.connect(master);
-   osc.start();lfo.start();oscillators.push(osc,lfo);
-  });
-  master.gain.setTargetAtTime(0.34,ctx.currentTime,2.5);
-  musicNodes={master,oscillators};
+  // 느린 템포의 C 메이저 피아노 멜로디와 은은한 왼손 반주
+  const melody=[659.25,783.99,880.00,783.99,659.25,587.33,523.25,587.33,659.25,783.99,659.25,587.33,523.25,587.33,659.25,523.25,587.33,659.25,783.99,880.00,783.99,659.25,587.33,523.25];
+  const bass=[130.81,164.81,174.61,146.83,130.81,164.81,174.61,146.83];
+  let step=0;
+  const playStep=()=>{
+   if(!audioEnabled||!audioContext||audioContext.state!=="running")return;
+   const now=ctx.currentTime+0.035;
+   playPianoNote(ctx,melody[step%melody.length],now,1.85,0.038);
+   if(step%4===0){
+    const chord=bass[(step/4)%bass.length];
+    playPianoNote(ctx,chord,now,2.8,0.018);
+    playPianoNote(ctx,chord*1.5,now+0.018,2.3,0.009);
+   }
+   step++;
+  };
+  playStep();
+  const timer=setInterval(playStep,620);
+  musicNodes={timer};
  }).catch(()=>{const s=document.getElementById("audioStatus");if(s)s.textContent="소리를 시작할 수 없어. 소리 켜기를 다시 눌러 줘.";});
 }
 function toggleGameAudio(){
